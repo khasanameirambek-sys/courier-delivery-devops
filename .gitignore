@@ -1,0 +1,21 @@
+# Құпиялар
+.env
+*.pem
+*.key
+
+# Резервтік көшірмелер
+backups/*.sql
+backups/*.sql.gz
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.db
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
