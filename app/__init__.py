@@ -23,6 +23,7 @@ def _setup_logging() -> None:
 def create_app(config: dict | None = None) -> Flask:
     _setup_logging()
     app = Flask(__name__)
+    app.json.ensure_ascii = False  # қазақша мәтін \uXXXX болмай шығуы үшін
     app.config["DATABASE_URL"] = db.database_url_from_env()
     app.config["APP_VERSION"] = APP_VERSION
     app.config["STARTED_AT"] = time.time()
