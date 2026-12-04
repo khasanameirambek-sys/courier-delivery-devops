@@ -20,7 +20,7 @@ for c in courier_app courier_db; do
     U=$(docker exec "$c" id -u 2>/dev/null || echo "?")
     if [ "$c" = "courier_db" ]; then
         # postgres образында процесс postgres (uid 70) пайдаланушысымен жұмыс істейді
-        PU=$(docker exec "$c" sh -c "ps -o user= -p 1" 2>/dev/null | tr -d ' ')
+        PU=$(docker exec "$c" stat -c %U /proc/1 2>/dev/null)
         [ "$PU" = "postgres" ] && ok "$c: процесс postgres атынан" || bad "$c: процесс $PU"
     else
         [ "$U" != "0" ] && ok "$c: UID=$U (root емес)" || bad "$c root ретінде іске қосылған"
@@ -48,7 +48,7 @@ MEM=$(docker inspect courier_app -f '{{.HostConfig.Memory}}')
 
 echo "== 6. Бейне осалдықтары (Trivy, бар болса) =="
 if command -v trivy >/dev/null; then
-    trivy image --severity HIGH,CRITICAL --quiet "courier-delivery-api:${APP_VERSION:-1.0.0}"
+    trivy image --severity HIGH,CRITICAL --quiet "courier-delivery-api:${APP_VERSION:-1.0.0}" | grep -E "^Total|^courier"
 else
     echo "  trivy орнатылмаған — өткізілді"
 fi
