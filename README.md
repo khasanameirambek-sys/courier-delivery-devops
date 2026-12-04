@@ -74,7 +74,7 @@ pip install -r requirements-dev.txt
 flake8 app tests
 pytest -v
 ```
-
+Репозиторий: https://github.com/khasanameirambek-sys/courier-delivery-devops
 Тесттер SQLite қолданады, сондықтан PostgreSQL қажет емес.
 
 ## Git тармақталуы
