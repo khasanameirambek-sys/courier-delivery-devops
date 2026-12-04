@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-test:
+    name: Lint + Unit/API тесттер
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Тәуелділіктерді орнату
+        run: pip install -r requirements-dev.txt
+
+      - name: Синтаксистік талдау (flake8)
+        run: flake8 app tests
+
+      - name: Автотесттер (pytest)
+        run: pytest -v --junitxml=test-results.xml
+
+      - name: Тест нәтижелерін сақтау
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+
+  docker-build:
+    name: Docker бейнесін құрастыру + smoke-тест
+    runs-on: ubuntu-latest
+    needs: lint-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .env дайындау (CI үшін уақытша)
+        run: |
+          cp .env.example .env
+          sed -i "s/change_me_strong_password/ci_${{ github.run_id }}/" .env
+
+      - name: Бейнені құрастыру
+        run: docker compose build
+
+      - name: Стекті іске қосу
+        run: docker compose up -d
+
+      - name: /health тексеру (таймаутпен)
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 3 http://localhost:8000/health; then
+              echo; echo "Health OK"; exit 0
+            fi
+            sleep 3
+          done
+          docker compose logs
+          exit 1
+
+      - name: API smoke-тест (тапсырыс өмірлік циклі)
+        run: |
+          set -e
+          ID=$(curl -fsS -X POST http://localhost:8000/api/orders \
+            -H 'Content-Type: application/json' \
+            -d '{"customer_name":"CI","customer_phone":"+77010000000","pickup_address":"A","delivery_address":"B"}' \
+            | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          curl -fsS -X POST http://localhost:8000/api/orders/$ID/assign \
+            -H 'Content-Type: application/json' -d '{"courier_id":1}'
+          for s in picked_up in_transit delivered; do
+            curl -fsS -X PATCH http://localhost:8000/api/orders/$ID/status \
+              -H 'Content-Type: application/json' -d "{\"status\":\"$s\"}"
+          done
+          curl -fsS http://localhost:8000/api/orders/$ID | grep -q '"delivered"'
+
+      - name: Non-root тексеру
+        run: |
+          U=$(docker exec courier_app id -u)
+          echo "UID=$U"; test "$U" != "0"
+
+      - name: Логтар
+        if: always()
+        run: docker compose logs --tail=50
+
+      - name: Тоқтату
+        if: always()
+        run: docker compose down -v
