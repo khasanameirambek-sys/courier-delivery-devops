@@ -1,0 +1,11 @@
+.git
+.github
+.env
+backups
+docs
+tests
+scripts
+*.md
+__pycache__
+.pytest_cache
+*.db
